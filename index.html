@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ci-lint — Catch CI failures before GitHub does</title>
+  <meta name="description" content="Zero-dependency Python linter for GitHub Actions workflows and repo hygiene. Detects cache: npm without lockfile, deprecated @v3 actions, stdlib in requirements.txt and more.">
+  <meta property="og:title" content="ci-lint — Catch CI failures before GitHub does">
+  <meta property="og:description" content="Audit GitHub Actions workflows and repo hygiene locally or in the browser. One rule file, Python CLI + interactive demo.">
+  <meta property="og:image" content="assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="assets/template.css">
+</head>
+<body class="tp-root" data-theme="light">
+  <a class="tp-skip" href="#workbench">Skip to linter</a>
+
+  <header class="tp-nav">
+    <div class="tp-container tp-nav-inner">
+      <a class="tp-brand" href="#top"><span class="tp-logo">C</span> ci-lint</a>
+      <nav class="tp-nav-links" data-tp-nav-links aria-label="Main navigation">
+        <a href="#workbench">Live linter</a>
+        <a href="#rules">Rules</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#cli">CLI</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="tp-nav-actions">
+        <button class="tp-icon-btn" type="button" data-tp-theme aria-label="Toggle theme">🌙</button>
+        <a class="tp-btn tp-btn-sm tp-btn-ghost" href="https://github.com/Gzeu/ci-lint" target="_blank" rel="noopener">GitHub ↗</a>
+        <button class="tp-icon-btn tp-menu-btn" type="button" data-tp-menu aria-label="Open menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="tp-hero">
+      <div class="tp-container tp-hero-grid">
+        <div>
+          <span class="tp-eyebrow">Python stdlib · Zero dependencies · MIT</span>
+          <h1>Catch CI failures before GitHub does.</h1>
+          <p class="tp-lead">A small, deterministic auditor for GitHub Actions workflows and repository hygiene. Finds the exact failure classes that waste CI minutes: <code>cache: npm</code> without a lockfile, <code>@v3</code> actions, missing Python version, stdlib packages in <code>requirements.txt</code> and more.</p>
+          <div class="tp-badges">
+            <span class="tp-badge">8 rules</span>
+            <span class="tp-badge">One rules.json source</span>
+            <span class="tp-badge">Python CLI + browser demo</span>
+            <span class="tp-badge">CI-tested</span>
+          </div>
+          <div class="tp-hero-actions">
+            <a class="tp-btn tp-btn-primary" href="#workbench">Try the live linter ↓</a>
+            <a class="tp-btn" href="#cli">Install &amp; run</a>
+          </div>
+        </div>
+        <div class="tp-hero-card">
+          <div class="tp-browser-bar"><span class="tp-dot"></span><span class="tp-dot"></span><span class="tp-dot"></span><span class="tp-browser-title">python ci_lint.py . --strict</span></div>
+          <pre class="tp-code" style="font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere">[ERROR] .github/workflows/ci.yml:4 cache-npm-without-lock
+  `cache: npm` fails without package-lock.json.
+  Fix: remove `cache: npm` or commit your lockfile.
+[ERROR] .github/workflows/ci.yml:2 deprecated-action-v3
+  actions/checkout@v3 targets deprecated Node 16.
+[ERROR] requirements.txt:3 stdlib-in-requirements
+  `sqlite3` is part of the Python stdlib.
+[WARNING] .gitignore:1 missing-gitignore
+
+4 errors, 1 warning</pre>
+          <p class="tp-soft" style="margin:14px 0 0">Exit code 1 in CI · JSON output with <code>--json</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="workbench">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Interactive linter</span>
+          <h2>Run the exact same rules in your browser</h2>
+          <p class="tp-lead">The browser engine loads <code>rules.json</code> and mirrors <code>ci_lint.py</code> one-to-one. Paste files or load an example to inspect line-by-line findings and fixes.</p>
+        </div>
+        <div class="tp-workbench">
+          <div class="tp-toolbar">
+            <select id="exampleSel" style="width:auto;min-width:210px" aria-label="Load example">
+              <option value="broken">Example: broken workflow</option>
+              <option value="python">Example: Python + stdlib</option>
+              <option value="clean">Example: clean repository</option>
+            </select>
+            <span class="tp-spacer"></span>
+            <label class="tp-pill" style="cursor:pointer"><input type="checkbox" id="lockChk"> Lockfile present</label>
+            <label class="tp-pill" style="cursor:pointer"><input type="checkbox" id="gitignoreChk" checked> .gitignore</label>
+            <label class="tp-pill" style="cursor:pointer"><input type="checkbox" id="licenseChk" checked> LICENSE</label>
+          </div>
+          <div class="tp-split">
+            <div class="tp-pane">
+              <div class="tp-pane-label"><span>.github/workflows/ci.yml</span><span class="tp-soft">YAML</span></div>
+              <textarea id="wfInput" class="tp-editor" spellcheck="false"></textarea>
+            </div>
+            <div class="tp-pane">
+              <div class="tp-pane-label"><span>requirements.txt</span><span class="tp-soft">Python deps</span></div>
+              <textarea id="reqInput" class="tp-editor" spellcheck="false" style="min-height:230px"></textarea>
+              <div class="tp-pane-label" style="margin-top:14px"><span>Findings</span><span class="tp-soft" id="summaryEl">0 errors · 0 warnings</span></div>
+              <div id="resultsEl" style="max-height:250px;overflow-y:auto"></div>
+            </div>
+          </div>
+          <div class="tp-status">
+            <span class="tp-pill" id="errPill">0 errors</span>
+            <span class="tp-pill" id="warnPill">0 warnings</span>
+            <span class="tp-spacer" style="flex:1"></span>
+            <span class="tp-soft">Everything runs locally · no network needed after load</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section" id="rules">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Rule catalog</span>
+          <h2>8 checks, defined once</h2>
+          <p class="tp-lead">Rules, lockfile names, deprecated action versions and stdlib module names all live in <code>rules.json</code>, read by both the Python CLI and the browser engine.</p>
+        </div>
+        <div class="tp-table-wrap">
+          <table>
+            <thead><tr><th>Rule</th><th>Severity</th><th>Recommended fix</th></tr></thead>
+            <tbody id="rulesTableEl"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="screenshots">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Real screenshots</span>
+          <h2>The actual interface</h2>
+          <p class="tp-lead">Captured from the running browser linter with a broken workflow loaded.</p>
+        </div>
+        <figure class="tp-shot">
+          <img src="assets/screenshot-desktop.png" alt="ci-lint interactive workbench showing broken workflow findings and fix suggestions" loading="lazy">
+          <figcaption>Live linter — line-by-line findings with actionable fixes.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="tp-section" id="cli">
+      <div class="tp-container">
+        <div class="tp-section-head"><span class="tp-eyebrow">Command line</span><h2>Run it locally or in GitHub Actions</h2></div>
+        <div class="tp-code-wrap">
+          <pre class="tp-code"><code id="cliCodeEl">python ci_lint.py .            # human-readable report, exit 1 on errors
+python ci_lint.py . --strict   # fail on warnings too
+python ci_lint.py . --json     # machine-readable report for scripts
+
+# Import in your own tooling:
+from ci_lint import lint_repo, lint_text_map
+issues = lint_repo(".")</code></pre>
+          <button class="tp-btn tp-btn-sm tp-copy-code" type="button" data-tp-copy="#cliCodeEl">Copy</button>
+        </div>
+        <div class="tp-callout" style="margin-top:20px">
+          <span aria-hidden="true">📦</span>
+          <div><strong>Text-based, not YAML-parser-bound.</strong> Workflows with GitHub expressions like <code>${{ secrets.TOKEN }}</code> parse cleanly because checks use targeted line patterns instead of a strict YAML parser.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="faq">
+      <div class="tp-container" style="max-width:780px">
+        <div class="tp-section-head"><span class="tp-eyebrow">FAQ</span><h2>Common questions</h2></div>
+        <details class="tp-faq"><summary>Does the Python CLI need pip packages?</summary><p>No. Python 3.9+ standard library only. It reads <code>rules.json</code> next to <code>ci_lint.py</code> — keep those two files together.</p></details>
+        <details class="tp-faq"><summary>Why text patterns instead of a YAML parser?</summary><p>GitHub Actions workflows are full of <code>${{ ... }}</code> expressions and reusable step syntax. Targeted line checks stay dependency-free and work on every valid workflow without choking on template expressions.</p></details>
+        <details class="tp-faq"><summary>Do the browser demo and CLI share rules?</summary><p>Yes. Both load <code>rules.json</code>, so the stdlib list, lockfile names, deprecated action versions and rule metadata stay in sync. If opened via <code>file://</code>, the browser falls back to an embedded copy of the same data.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="tp-footer">
+    <div class="tp-container tp-footer-inner">
+      <span>ci-lint · MIT License · Python stdlib + zero-dependency browser demo</span>
+      <span><a href="https://github.com/Gzeu/ci-lint" target="_blank" rel="noopener">Source &amp; tests ↗</a> · <a href="https://gzeu.github.io/ci-lint/">Live page</a></span>
+    </div>
+  </footer>
+
+  <script src="./assets/template.js"></script>
+  <script src="./assets/ci-lint-engine.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      TP.init(document.body, "ci-lint");
+      const $ = (s) => document.querySelector(s);
+      const wfInput = $("#wfInput"), reqInput = $("#reqInput"), resultsEl = $("#resultsEl");
+      const EXAMPLES = {
+        broken: {
+          wf: ["name: CI", "on: [push, pull_request]", "jobs:", "  build:", "    steps:",
+            "      - uses: actions/checkout@v3", "      - uses: actions/setup-node@v4",
+            "        with:", "          cache: npm", "      - run: npm ci", "      - run: npm test"].join("\n"),
+          req: "requests==2.31.0\nsqlite3\n", lock: false, gi: true, lic: true,
+        },
+        python: {
+          wf: ["name: Python CI", "on: [push]", "jobs:", "  test:", "    runs-on: ubuntu-latest",
+            "    steps:", "      - uses: actions/checkout@v4", "      - uses: actions/setup-python@v5",
+            "      - run: python -m unittest discover -s tests"].join("\n"),
+          req: "pytest==8.0.0\nsys\n", lock: false, gi: false, lic: false,
+        },
+        clean: {
+          wf: ["name: CI", "on: [push, pull_request]", "jobs:", "  test:",
+            "    runs-on: ubuntu-latest", "    timeout-minutes: 10", "    steps:",
+            "      - uses: actions/checkout@v4", "      - uses: actions/setup-python@v5",
+            "        with:", "          python-version: \"3.12\"",
+            "      - run: python -m unittest discover -s tests -v",
+            "      - run: python ci_lint.py . --strict"].join("\n"),
+          req: "", lock: false, gi: true, lic: true,
+        },
+      };
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+      function loadExample(key) {
+        const ex = EXAMPLES[key];
+        wfInput.value = ex.wf;
+        reqInput.value = ex.req;
+        $("#lockChk").checked = ex.lock;
+        $("#gitignoreChk").checked = ex.gi;
+        $("#licenseChk").checked = ex.lic;
+        run();
+      }
+      function run() {
+        const files = { ".github/workflows/ci.yml": wfInput.value, "requirements.txt": reqInput.value };
+        if ($("#gitignoreChk").checked) files[".gitignore"] = "";
+        if ($("#licenseChk").checked) files["LICENSE"] = "";
+        const issues = CILint.lintFiles(files, $("#lockChk").checked);
+        const errors = issues.filter((i) => i.severity === "error").length;
+        const warnings = issues.length - errors;
+        $("#errPill").textContent = errors + (errors === 1 ? " error" : " errors");
+        $("#errPill").className = "tp-pill " + (errors ? "tp-pill-danger" : "tp-pill-ok");
+        $("#warnPill").textContent = warnings + (warnings === 1 ? " warning" : " warnings");
+        $("#warnPill").className = "tp-pill " + (warnings ? "tp-pill-warn" : "tp-pill-ok");
+        $("#summaryEl").textContent = errors + (errors === 1 ? " error" : " errors") + " · " +
+          warnings + (warnings === 1 ? " warning" : " warnings");
+        if (!issues.length) {
+          resultsEl.innerHTML = '<div class="tp-pill tp-pill-ok">OK: no issues found.</div>';
+          return;
+        }
+        resultsEl.innerHTML = '<div class="tp-list" style="padding-left:0;list-style:none;margin:0">' + issues.map((i) =>
+          '<div style="padding:10px 0;border-bottom:1px solid var(--tp-border)">' +
+          '<span class="tp-pill ' + (i.severity === "error" ? "tp-pill-danger" : "tp-pill-warn") + '">' + esc(i.severity.toUpperCase()) + '</span> ' +
+          '<strong class="tp-mono" style="font-size:12px">' + esc(i.path) + ':' + i.line + '</strong> ' +
+          '<span class="tp-soft tp-mono">' + esc(i.rule) + '</span>' +
+          '<div style="font-size:13px;color:var(--tp-muted);margin-top:5px">' + esc(i.message) + '</div>' +
+          '<div style="font-size:12px;color:var(--tp-teal);margin-top:3px">Fix: ' + esc(i.fix) + '</div></div>'
+        ).join("") + '</div>';
+      }
+      $("#exampleSel").addEventListener("change", (e) => loadExample(e.target.value));
+      [wfInput, reqInput, $("#lockChk"), $("#gitignoreChk"), $("#licenseChk")].forEach((el) =>
+        el.addEventListener("input", run));
+      CILint.initRules().then(() => {
+        $("#rulesTableEl").innerHTML = CILint.getRules().rules.map((r) =>
+          '<tr><td><strong>' + esc(r.title) + '</strong><br><code>' + esc(r.id) + '</code></td>' +
+          '<td><span class="tp-pill ' + (r.severity === "error" ? "tp-pill-danger" : "tp-pill-warn") + '">' + esc(r.severity) + '</span></td>' +
+          '<td>' + esc(r.fix) + '</td></tr>').join("");
+        loadExample("broken");
+      });
+    })();
+  </script>
+</body>
+</html>

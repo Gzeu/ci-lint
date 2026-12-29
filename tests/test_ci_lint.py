@@ -42,6 +42,37 @@ class CiLintTests(unittest.TestCase):
         self.assertIn("deprecated-action-v3", rules)
         self.assertIn("stdlib-in-requirements", rules)
 
+    def test_setup_python_requires_version(self):
+        root = self.make_repo("jobs:\n  test:\n    timeout-minutes: 10\n    steps:\n      - uses: actions/setup-python@v5\n",
+                              extras=(".gitignore", "LICENSE"))
+        rules = {i["rule"] for i in ci_lint.lint_repo(root)}
+        self.assertIn("setup-python-no-version", rules)
+
+    def test_rules_json_is_consistent(self):
+        data = json.loads((ROOT / "rules.json").read_text(encoding="utf-8"))
+        self.assertEqual(ci_lint.RULES, data)
+        ids = {r["id"] for r in data["rules"]}
+        self.assertEqual(ids, {
+            "cache-npm-without-lock", "npm-ci-without-lock", "deprecated-action-v3",
+            "setup-python-no-version", "stdlib-in-requirements", "missing-timeout",
+            "missing-gitignore", "missing-license",
+        })
+        for rule in data["rules"]:
+            self.assertTrue(rule["fix"])
+            self.assertIn(rule["severity"], ("error", "warning"))
+
+    def test_lint_text_map_matches_lint_repo(self):
+        wf = "jobs:\n  build:\n    steps:\n      - uses: actions/checkout@v3\n"
+        root = self.make_repo(wf, requirements="sqlite3\n", extras=(".gitignore", "LICENSE"))
+        disk = ci_lint.lint_repo(root)
+        mem = ci_lint.lint_text_map({
+            ".github/workflows/ci.yml": wf,
+            "requirements.txt": "sqlite3\n",
+            ".gitignore": "",
+            "LICENSE": "",
+        })
+        self.assertEqual(disk, mem)
+
     def test_cli_json_and_exit_code(self):
         proc = subprocess.run([sys.executable, str(ROOT / "ci_lint.py"), ".", "--json", "--strict"],
                               capture_output=True, text=True)

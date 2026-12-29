@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "description": "Single source of truth for ci-lint rules, shared by the Python CLI and the browser demo.",
+  "lockfiles": ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"],
+  "deprecated_v3_actions": [
+    "actions/checkout", "actions/setup-node", "actions/setup-python",
+    "actions/upload-artifact", "actions/download-artifact", "actions/cache",
+    "actions/setup-go", "actions/setup-java", "actions/cache/restore", "actions/cache/save"
+  ],
+  "stdlib_packages": [
+    "argparse", "asyncio", "base64", "csv", "collections", "concurrent", "configparser",
+    "contextlib", "copy", "dataclasses", "datetime", "decimal", "difflib", "email",
+    "enum", "faulthandler", "fnmatch", "fractions", "functools", "glob", "gzip",
+    "hashlib", "heapq", "hmac", "html", "http", "importlib", "inspect", "io", "ipaddress",
+    "itertools", "json", "logging", "math", "mimetypes", "multiprocessing", "operator",
+    "os", "pathlib", "pickle", "platform", "pprint", "queue", "random", "re", "secrets",
+    "shlex", "shutil", "signal", "socket", "sqlite3", "stat", "string", "subprocess",
+    "sys", "tarfile", "tempfile", "textwrap", "threading", "time", "timeit", "traceback",
+    "typing", "unittest", "urllib", "uuid", "venv", "warnings", "weakref", "xml", "zipfile"
+  ],
+  "rules": [
+    {"id": "cache-npm-without-lock", "severity": "error", "title": "Cache npm without a lockfile", "fix": "Remove `cache: npm` or commit package-lock.json / yarn.lock / pnpm-lock.yaml."},
+    {"id": "npm-ci-without-lock", "severity": "error", "title": "npm ci without a lockfile", "fix": "Use `npm install`, or commit a lockfile and keep `npm ci`."},
+    {"id": "deprecated-action-v3", "severity": "error", "title": "Deprecated actions/*@v3", "fix": "Upgrade to @v4 or newer (v3 runs on deprecated Node 16)."},
+    {"id": "setup-python-no-version", "severity": "error", "title": "setup-python without python-version", "fix": "Add `python-version: \"3.12\"` under the `with:` block."},
+    {"id": "stdlib-in-requirements", "severity": "error", "title": "Python stdlib in requirements.txt", "fix": "Remove the module from requirements.txt — pip cannot install it."},
+    {"id": "missing-timeout", "severity": "warning", "title": "Job has no timeout-minutes", "fix": "Add `timeout-minutes: 10` to prevent stuck jobs."},
+    {"id": "missing-gitignore", "severity": "warning", "title": "Missing .gitignore", "fix": "Add .gitignore so .env, caches and build output stay out of commits."},
+    {"id": "missing-license", "severity": "warning", "title": "Missing LICENSE", "fix": "Add a LICENSE file (MIT, Apache-2.0, etc.)."}
+  ]
+}

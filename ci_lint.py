@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""ci-lint — auditor static pentru workflow-uri GitHub Actions și igienă de repo.
+"""ci-lint — static auditor for GitHub Actions workflows and repo hygiene.
 
-Fără dependențe externe (doar biblioteca standard Python 3.9+).
-Rulează: python ci_lint.py . [--json] [--strict]
+Uses rules.json as the single source of truth shared with the browser demo.
+Python 3.9+, standard library only.
+Usage: python ci_lint.py . [--json] [--strict]
 """
 
 from __future__ import annotations
@@ -13,40 +14,40 @@ import re
 import sys
 from pathlib import Path
 
-STDLIB_PACKAGES = frozenset({
-    "argparse", "asyncio", "base64", "csv", "collections", "concurrent", "configparser",
-    "contextlib", "copy", "dataclasses", "datetime", "decimal", "difflib", "email",
-    "enum", "faulthandler", "fnmatch", "fractions", "functools", "glob", "gzip",
-    "hashlib", "heapq", "hmac", "html", "http", "importlib", "inspect", "io", "ipaddress",
-    "itertools", "json", "logging", "math", "mimetypes", "multiprocessing", "operator",
-    "os", "pathlib", "pickle", "platform", "pprint", "queue", "random", "re", "secrets",
-    "shlex", "shutil", "signal", "socket", "sqlite3", "stat", "string", "subprocess",
-    "sys", "tarfile", "tempfile", "textwrap", "threading", "time", "timeit", "traceback",
-    "typing", "unittest", "urllib", "uuid", "venv", "warnings", "weakref", "xml", "zipfile",
-})
-
-DEPRECATED_V3 = frozenset({
-    "actions/checkout", "actions/setup-node", "actions/setup-python",
-    "actions/upload-artifact", "actions/download-artifact", "actions/cache",
-    "actions/setup-go", "actions/setup-java", "actions/cache/restore", "actions/cache/save",
-})
-
-LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml")
+RULES_FILE = Path(__file__).resolve().parent / "rules.json"
 
 
-def _issue(path: str, line: int, rule: str, severity: str, message: str) -> dict:
-    return {"path": path, "line": line, "rule": rule, "severity": severity, "message": message}
+def load_rules() -> dict:
+    with RULES_FILE.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+RULES = load_rules()
+STDLIB_PACKAGES = frozenset(RULES["stdlib_packages"])
+DEPRECATED_V3 = frozenset(RULES["deprecated_v3_actions"])
+LOCKFILES = tuple(RULES["lockfiles"])
+
+
+def _issue(path: str, line: int, rule: str, severity: str, message: str, fix: str) -> dict:
+    return {"path": path, "line": line, "rule": rule, "severity": severity,
+            "message": message, "fix": fix}
+
+
+def _meta(rule_id: str) -> dict:
+    return next((r for r in RULES["rules"] if r["id"] == rule_id), {"severity": "error", "fix": ""})
+
+
+def _add(issues: list[dict], path: str, line: int, rule: str, message: str) -> None:
+    m = _meta(rule)
+    issues.append(_issue(path, line, rule, m["severity"], message, m["fix"]))
 
 
 def _has_lock(root: Path) -> bool:
-    return any((root / name).exists() or (root / ".." / name).exists() for name in LOCKFILES)
+    return any((root / name).exists() for name in LOCKFILES)
 
 
-def _check_workflow(path: Path, root: Path, issues: list[dict]) -> None:
-    text = path.read_text(encoding="utf-8", errors="replace")
+def _check_workflow_text(text: str, rel: str, has_lock: bool, issues: list[dict]) -> None:
     lines = text.splitlines()
-    rel = path.relative_to(root).as_posix()
-    has_lock = _has_lock(root)
     has_timeout = bool(re.search(r"^\s*timeout-minutes\s*:", text, re.M))
     setup_python_line = None
 
@@ -59,67 +60,83 @@ def _check_workflow(path: Path, root: Path, issues: list[dict]) -> None:
         if m:
             action, ref = m.group(1), m.group(2)
             if action in DEPRECATED_V3 and ref == "v3":
-                issues.append(_issue(rel, idx, "deprecated-action-v3", "error",
-                                     f"{action}@v3 folosește Node 16 (depreciat); actualizează la @v4."))
+                _add(issues, rel, idx, "deprecated-action-v3",
+                     f"{action}@v3 targets deprecated Node 16; upgrade to @v4 or newer.")
             if action == "actions/setup-python":
                 setup_python_line = idx
 
         if re.search(r"cache:\s*['\"]?npm['\"]?\s*$", stripped) and not has_lock:
-            issues.append(_issue(rel, idx, "cache-npm-without-lock", "error",
-                                 "`cache: npm` fără package-lock.json / yarn.lock / pnpm-lock.yaml eșuează în CI."))
+            _add(issues, rel, idx, "cache-npm-without-lock",
+                 "`cache: npm` fails without package-lock.json / yarn.lock / pnpm-lock.yaml.")
         if re.search(r"(^|\s)npm ci(\s|$)", stripped) and not has_lock:
-            issues.append(_issue(rel, idx, "npm-ci-without-lock", "error",
-                                 "`npm ci` cere un lockfile; folosește `npm install` sau adaugă lockfile-ul."))
+            _add(issues, rel, idx, "npm-ci-without-lock",
+                 "`npm ci` requires a lockfile; use `npm install` or commit the lockfile.")
 
     if setup_python_line is not None:
         window = "\n".join(lines[setup_python_line - 1:setup_python_line + 4])
         if not re.search(r"python-version\s*:", window):
-            issues.append(_issue(rel, setup_python_line, "setup-python-no-version", "error",
-                                 "actions/setup-python fără `python-version:` eșuează pe runner-ii GitHub."))
+            _add(issues, rel, setup_python_line, "setup-python-no-version",
+                 "actions/setup-python without `python-version:` fails on GitHub runners.")
     if not has_timeout:
-        issues.append(_issue(rel, 1, "missing-timeout", "warning",
-                             "Adaugă `timeout-minutes` în job pentru a evita blocarea la infinit."))
+        _add(issues, rel, 1, "missing-timeout",
+             "Set `timeout-minutes` on the job so a stuck step cannot run for hours.")
 
 
-def _check_requirements(path: Path, root: Path, issues: list[dict]) -> None:
-    rel = path.relative_to(root).as_posix()
-    for idx, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+def _check_requirements_text(text: str, rel: str, issues: list[dict]) -> None:
+    for idx, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#") or line.startswith("-"):
             continue
         name = re.split(r"[=<>~!;\[\s]", line, maxsplit=1)[0].strip().lower()
         if name in STDLIB_PACKAGES:
-            issues.append(_issue(rel, idx, "stdlib-in-requirements", "error",
-                                 f"`{name}` e modul din biblioteca standard Python; elimină-l din requirements.txt."))
+            _add(issues, rel, idx, "stdlib-in-requirements",
+                 f"`{name}` is part of the Python standard library; remove it from requirements.txt.")
+
+
+def lint_text_map(files: dict[str, str], has_lock: bool | None = None) -> list[dict]:
+    """Pure function: lint an in-memory map of {relative_path: text_content}.
+    Shared contract with the browser demo's lintFiles()."""
+    issues: list[dict] = []
+    names = set(files)
+    if has_lock is None:
+        has_lock = any(lock in names for lock in LOCKFILES)
+    for rel, text in sorted(files.items()):
+        if re.match(r"^\.github/workflows/[^/]+\.ya?ml$", rel):
+            _check_workflow_text(text, rel, has_lock, issues)
+        elif rel == "requirements.txt":
+            _check_requirements_text(text, rel, issues)
+    for name, rule, msg in (
+        (".gitignore", "missing-gitignore", "Add .gitignore to keep .env, caches and build output out of commits."),
+        ("LICENSE", "missing-license", "Add a LICENSE file for a public repository."),
+    ):
+        if name not in names:
+            _add(issues, name, 1, rule, msg)
+    return sorted(issues, key=lambda i: (i["path"], i["line"], i["rule"]))
 
 
 def lint_repo(root: str | Path) -> list[dict]:
-    """Verifică un director și returnează lista de probleme găsite."""
+    """Inspect a repository on disk and return a sorted list of findings."""
     root = Path(root).resolve()
-    issues: list[dict] = []
-
+    files: dict[str, str] = {}
+    has_lock = _has_lock(root)
     wf_dir = root / ".github" / "workflows"
     if wf_dir.is_dir():
         for wf in sorted(list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml"))):
-            _check_workflow(wf, root, issues)
+            files[wf.relative_to(root).as_posix()] = wf.read_text(encoding="utf-8", errors="replace")
     req = root / "requirements.txt"
     if req.is_file():
-        _check_requirements(req, root, issues)
-
-    for name, rule, msg in (
-        (".gitignore", "missing-gitignore", "Lipsește .gitignore (risc de a comite .env / node_modules)."),
-        ("LICENSE", "missing-license", "Lipsește LICENSE pentru un proiect public."),
-    ):
-        if not (root / name).exists():
-            issues.append(_issue(name, 1, rule, "warning", msg))
-    return issues
+        files["requirements.txt"] = req.read_text(encoding="utf-8", errors="replace")
+    for name in LOCKFILES + (".gitignore", "LICENSE"):
+        if (root / name).exists():
+            files[name] = ""  # presence marker for lint_text_map
+    return lint_text_map(files, has_lock=has_lock)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Auditează CI-ul și igiena unui repo local.")
-    parser.add_argument("path", nargs="?", default=".", help="Directorul de verificat (implicit: .)")
-    parser.add_argument("--json", action="store_true", help="Ieșire JSON")
-    parser.add_argument("--strict", action="store_true", help="Eșuează și la avertismente")
+    parser = argparse.ArgumentParser(description="Audit GitHub Actions CI and repo hygiene.")
+    parser.add_argument("path", nargs="?", default=".", help="Directory to check (default: .)")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    parser.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors")
     args = parser.parse_args(argv)
 
     issues = lint_repo(args.path)
@@ -131,10 +148,12 @@ def main(argv: list[str] | None = None) -> int:
                          ensure_ascii=False, indent=2))
     else:
         if not issues:
-            print("OK: nicio problemă găsită.")
+            print("OK: no issues found.")
         for i in issues:
             print(f"[{i['severity'].upper()}] {i['path']}:{i['line']} {i['rule']} — {i['message']}")
-        print(f"\n{len(errors)} erori, {len(warnings)} avertismente")
+            if i["fix"]:
+                print(f"    Fix: {i['fix']}")
+        print(f"\n{len(errors)} errors, {len(warnings)} warnings")
 
     return 1 if errors or (args.strict and warnings) else 0
 

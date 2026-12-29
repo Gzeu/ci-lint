@@ -1,41 +1,68 @@
 # ci-lint
 
-Auditor static, fără dependențe, pentru workflow-urile GitHub Actions și igiena unui repo. Prinde exact greșelile care blochează CI-ul pe repo-urile cu mai multe limbaje: `cache: npm` / `npm ci` fără lockfile, acțiuni `@v3` depreciate, `actions/setup-python` fără versiune, module stdlib în `requirements.txt`, job fără `timeout-minutes`, `.gitignore` sau `LICENSE` lipsă.
+[![CI](https://github.com/Gzeu/ci-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/Gzeu/ci-lint/actions)
+[![Pages](https://img.shields.io/badge/GitHub%20Pages-live-0d9488)](https://gzeu.github.io/ci-lint/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-4f46e5)](LICENSE)
 
-## Folosire
+**Catch CI failures before GitHub does.** A zero-dependency Python linter for GitHub Actions workflows and repository hygiene, plus an interactive browser linter that runs the exact same rules.
+
+![Interactive linter](assets/screenshot-desktop.png)
+
+## Quick start
 
 ```bash
-python ci_lint.py .            # afișează problemele; exit 1 la erori
-python ci_lint.py . --strict   # exit 1 și la avertismente
-python ci_lint.py . --json     # raport structurat pentru scripturi/CI
+python ci_lint.py .            # human-readable report, exit 1 on errors
+python ci_lint.py . --strict   # fail on warnings too
+python ci_lint.py . --json     # machine-readable report
 ```
 
-Se poate importa și din Python: `from ci_lint import lint_repo; issues = lint_repo(".")`.
+Try it in the browser: **[gzeu.github.io/ci-lint](https://gzeu.github.io/ci-lint/)**.
 
-## Reguli
+Python 3.9+, standard library only. Keep `ci_lint.py` and `rules.json` together.
 
-| Regulă | Severitate | Descriere |
+## Rules
+
+All rule metadata, lockfile names, deprecated action versions and Python stdlib module names live in a single **`rules.json`**, shared by the Python CLI and `assets/ci-lint-engine.js`.
+
+| Rule | Severity | Checks |
 | --- | --- | --- |
-| `cache-npm-without-lock` | error | `cache: npm` fără `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` |
-| `npm-ci-without-lock` | error | `npm ci` fără lockfile |
-| `deprecated-action-v3` | error | `actions/*@v3` rulează pe Node 16 depreciat |
-| `setup-python-no-version` | error | `actions/setup-python` fără `python-version:` |
-| `stdlib-in-requirements` | error | Modul Python standard pus în `requirements.txt` |
-| `missing-timeout` | warning | Job-ul nu are `timeout-minutes` |
-| `missing-gitignore` / `missing-license` | warning | Fișiere de bază absente |
+| `cache-npm-without-lock` | error | `cache: npm` without `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` |
+| `npm-ci-without-lock` | error | `npm ci` without a lockfile |
+| `deprecated-action-v3` | error | `actions/*@v3` (deprecated Node 16) |
+| `setup-python-no-version` | error | `actions/setup-python` without `python-version:` |
+| `stdlib-in-requirements` | error | Python stdlib module listed in `requirements.txt` |
+| `missing-timeout` | warning | Job missing `timeout-minutes` |
+| `missing-gitignore` | warning | Missing `.gitignore` |
+| `missing-license` | warning | Missing `LICENSE` |
 
-Analiza e bazată pe reguli textuale (fără parser YAML), deci funcționează și pe workflow-uri cu expresii `${{ ... }}` pe care un parser strict le-ar respinge.
+Checks use targeted line patterns instead of a strict YAML parser, so workflows containing `${{ ... }}` expressions are handled cleanly.
 
-## Teste
+## Python API
+
+```python
+from ci_lint import lint_repo, lint_text_map
+
+issues = lint_repo(".")                     # inspect a directory
+issues = lint_text_map({"requirements.txt": "sqlite3\n"})  # pure in-memory check
+```
+
+Each issue is a dict with `path`, `line`, `rule`, `severity`, `message` and `fix`.
+
+## Screenshot
+
+![ci-lint browser linter](assets/screenshot-desktop.png)
+
+## Testing
 
 ```bash
 python -m unittest discover -s tests -v
+python ci_lint.py . --strict
 ```
 
-## Confidențialitate
+## Privacy
 
-Rulează complet local, fără rețea și fără a trimite fișierele tale nicăieri.
+Both the CLI and the browser linter run entirely locally. The browser demo fetches `rules.json` from the same static host and sends nothing anywhere.
 
-## Licență
+## License
 
-MIT — vezi `LICENSE`.
+MIT — see [LICENSE](LICENSE).
