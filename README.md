@@ -1,7 +1,8 @@
 # ci-lint
 
 [![CI](https://github.com/Gzeu/ci-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/Gzeu/ci-lint/actions)
-[![Pages](https://img.shields.io/badge/GitHub%20Pages-live-0d9488)](https://gzeu.github.io/ci-lint/)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab)](https://www.python.org/)
+[![Dependencies: stdlib only](https://img.shields.io/badge/Dependencies-stdlib%20only-059669)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4f46e5)](LICENSE)
 
 **Catch CI failures before GitHub does.** A zero-dependency Python linter for GitHub Actions workflows and repository hygiene, plus an interactive browser linter that runs the exact same rules.
@@ -16,7 +17,7 @@ python ci_lint.py . --strict   # fail on warnings too
 python ci_lint.py . --json     # machine-readable report
 ```
 
-Try it in the browser: **[gzeu.github.io/ci-lint](https://gzeu.github.io/ci-lint/)**.
+The browser linter is a standalone page: open `index.html` locally, or enable GitHub Pages on `main` to serve it at `https://gzeu.github.io/ci-lint/`.
 
 Python 3.9+, standard library only. Keep `ci_lint.py` and `rules.json` together.
 
@@ -48,9 +49,13 @@ issues = lint_text_map({"requirements.txt": "sqlite3\n"})  # pure in-memory chec
 
 Each issue is a dict with `path`, `line`, `rule`, `severity`, `message` and `fix`.
 
-## Screenshot
+## Screenshots
 
-![ci-lint browser linter](assets/screenshot-desktop.png)
+Captured from the interactive browser linter with the broken-workflow example loaded.
+
+| Desktop | Mobile |
+| --- | --- |
+| ![Desktop linter](assets/screenshot-desktop.png) | ![Mobile linter](assets/screenshot-mobile.png) |
 
 ## Testing
 
